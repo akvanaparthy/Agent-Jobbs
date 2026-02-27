@@ -2,47 +2,48 @@
  * VisionAgent - Uses Claude's vision capabilities to understand and interact with browser UI
  */
 
-import Anthropic from '@anthropic-ai/sdk';
-import { Page } from 'playwright';
-import { config } from '../config/config';
-import { logger } from '../utils/logger';
-import { ScreenAnalysis, DetectedElement, UIState } from './types';
+import Anthropic from "@anthropic-ai/sdk";
+import { Page } from "playwright";
+import { config } from "../config/config";
+import { logger } from "../utils/logger";
+import { ScreenAnalysis, DetectedElement, UIState } from "./types";
 
 export class VisionAgent {
   private client: Anthropic;
-  private model: string = 'claude-3-5-haiku-20241022';
+  private model: string;
 
   constructor() {
     this.client = new Anthropic({
       apiKey: config.anthropicApiKey,
     });
+    this.model = config.claudeModel;
   }
 
   /**
    * Analyze a screenshot to understand what's on screen
    */
   async analyzeScreen(screenshot: Buffer): Promise<ScreenAnalysis> {
-    logger.info('🔍 Analyzing screen with vision...');
+    logger.info("🔍 Analyzing screen with vision...");
 
-    const base64Image = screenshot.toString('base64');
+    const base64Image = screenshot.toString("base64");
 
     const message = await this.client.messages.create({
       model: this.model,
       max_tokens: 2048,
       messages: [
         {
-          role: 'user',
+          role: "user",
           content: [
             {
-              type: 'image',
+              type: "image",
               source: {
-                type: 'base64',
-                media_type: 'image/png',
+                type: "base64",
+                media_type: "image/png",
                 data: base64Image,
               },
             },
             {
-              type: 'text',
+              type: "text",
               text: `You are analyzing a screenshot of a web page in a browser automation context.
 
 Analyze this screen and provide:
@@ -95,19 +96,21 @@ Be thorough but concise. Focus on actionable elements.`,
     });
 
     const response = message.content[0];
-    if (response.type !== 'text') {
-      throw new Error('Unexpected response type from Claude');
+    if (response.type !== "text") {
+      throw new Error("Unexpected response type from Claude");
     }
 
     // Parse JSON from response
     const jsonMatch = response.text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      logger.error('Failed to parse JSON from vision response', { response: response.text });
-      throw new Error('Failed to parse vision analysis');
+      logger.error("Failed to parse JSON from vision response", {
+        response: response.text,
+      });
+      throw new Error("Failed to parse vision analysis");
     }
 
     const analysis: ScreenAnalysis = JSON.parse(jsonMatch[0]);
-    logger.info('✅ Screen analysis complete', {
+    logger.info("✅ Screen analysis complete", {
       uiState: analysis.uiState,
       pageType: analysis.pageType,
       elementCount: analysis.interactiveElements.length,
@@ -119,28 +122,31 @@ Be thorough but concise. Focus on actionable elements.`,
   /**
    * Find a specific element by natural language description
    */
-  async findElement(screenshot: Buffer, description: string): Promise<DetectedElement | null> {
-    logger.info('🎯 Finding element:', { description });
+  async findElement(
+    screenshot: Buffer,
+    description: string,
+  ): Promise<DetectedElement | null> {
+    logger.info("🎯 Finding element:", { description });
 
-    const base64Image = screenshot.toString('base64');
+    const base64Image = screenshot.toString("base64");
 
     const message = await this.client.messages.create({
       model: this.model,
       max_tokens: 1024,
       messages: [
         {
-          role: 'user',
+          role: "user",
           content: [
             {
-              type: 'image',
+              type: "image",
               source: {
-                type: 'base64',
-                media_type: 'image/png',
+                type: "base64",
+                media_type: "image/png",
                 data: base64Image,
               },
             },
             {
-              type: 'text',
+              type: "text",
               text: `Find this element on the screen: "${description}"
 
 If you find it, return JSON with:
@@ -166,24 +172,24 @@ Be precise with coordinates - they will be used for clicking.`,
     });
 
     const response = message.content[0];
-    if (response.type !== 'text') {
-      throw new Error('Unexpected response type from Claude');
+    if (response.type !== "text") {
+      throw new Error("Unexpected response type from Claude");
     }
 
     const jsonMatch = response.text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      logger.error('Failed to parse element finding response');
+      logger.error("Failed to parse element finding response");
       return null;
     }
 
     const result = JSON.parse(jsonMatch[0]);
 
     if (!result.found) {
-      logger.warn('Element not found', { description, reason: result.reason });
+      logger.warn("Element not found", { description, reason: result.reason });
       return null;
     }
 
-    logger.info('✅ Element found', {
+    logger.info("✅ Element found", {
       description: result.description,
       type: result.type,
       coordinates: result.coordinates,
@@ -200,28 +206,32 @@ Be precise with coordinates - they will be used for clicking.`,
   /**
    * Plan a sequence of actions to achieve a goal on the current screen
    */
-  async planActions(screenshot: Buffer, goal: string, currentState: string): Promise<string[]> {
-    logger.info('📋 Planning actions for goal:', { goal });
+  async planActions(
+    screenshot: Buffer,
+    goal: string,
+    currentState: string,
+  ): Promise<string[]> {
+    logger.info("📋 Planning actions for goal:", { goal });
 
-    const base64Image = screenshot.toString('base64');
+    const base64Image = screenshot.toString("base64");
 
     const message = await this.client.messages.create({
       model: this.model,
       max_tokens: 1024,
       messages: [
         {
-          role: 'user',
+          role: "user",
           content: [
             {
-              type: 'image',
+              type: "image",
               source: {
-                type: 'base64',
-                media_type: 'image/png',
+                type: "base64",
+                media_type: "image/png",
                 data: base64Image,
               },
             },
             {
-              type: 'text',
+              type: "text",
               text: `Goal: ${goal}
 Current State: ${currentState}
 
@@ -244,18 +254,20 @@ Keep actions specific and actionable. Focus on immediate next steps (2-5 actions
     });
 
     const response = message.content[0];
-    if (response.type !== 'text') {
-      throw new Error('Unexpected response type from Claude');
+    if (response.type !== "text") {
+      throw new Error("Unexpected response type from Claude");
     }
 
     const jsonMatch = response.text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      logger.error('Failed to parse action plan');
+      logger.error("Failed to parse action plan");
       return [];
     }
 
     const result = JSON.parse(jsonMatch[0]);
-    logger.info('✅ Action plan created', { actionCount: result.actions.length });
+    logger.info("✅ Action plan created", {
+      actionCount: result.actions.length,
+    });
 
     return result.actions;
   }
@@ -271,7 +283,10 @@ Keep actions specific and actionable. Focus on immediate next steps (2-5 actions
   /**
    * Check if an element is visible on screen
    */
-  async isElementVisible(screenshot: Buffer, description: string): Promise<boolean> {
+  async isElementVisible(
+    screenshot: Buffer,
+    description: string,
+  ): Promise<boolean> {
     const element = await this.findElement(screenshot, description);
     return element !== null;
   }
@@ -280,27 +295,27 @@ Keep actions specific and actionable. Focus on immediate next steps (2-5 actions
    * Extract text content from a specific area
    */
   async extractText(screenshot: Buffer, area: string): Promise<string> {
-    logger.info('📝 Extracting text from:', { area });
+    logger.info("📝 Extracting text from:", { area });
 
-    const base64Image = screenshot.toString('base64');
+    const base64Image = screenshot.toString("base64");
 
     const message = await this.client.messages.create({
       model: this.model,
       max_tokens: 2048,
       messages: [
         {
-          role: 'user',
+          role: "user",
           content: [
             {
-              type: 'image',
+              type: "image",
               source: {
-                type: 'base64',
-                media_type: 'image/png',
+                type: "base64",
+                media_type: "image/png",
                 data: base64Image,
               },
             },
             {
-              type: 'text',
+              type: "text",
               text: `Extract all text from this area: "${area}"
 
 Return JSON:
@@ -315,17 +330,17 @@ Return JSON:
     });
 
     const response = message.content[0];
-    if (response.type !== 'text') {
-      throw new Error('Unexpected response type from Claude');
+    if (response.type !== "text") {
+      throw new Error("Unexpected response type from Claude");
     }
 
     const jsonMatch = response.text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      return '';
+      return "";
     }
 
     const result = JSON.parse(jsonMatch[0]);
-    return result.found ? result.text : '';
+    return result.found ? result.text : "";
   }
 }
 

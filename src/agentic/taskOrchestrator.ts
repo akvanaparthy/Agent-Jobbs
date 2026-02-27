@@ -2,19 +2,19 @@
  * Task Orchestrator - Decomposes high-level goals into subtasks
  */
 
-import Anthropic from '@anthropic-ai/sdk';
-import { Page } from 'playwright';
-import { config } from '../config/config';
-import { logger } from '../utils/logger';
-import { reactAgent } from './reactAgent';
-import { memoryManager } from './memoryManager';
+import Anthropic from "@anthropic-ai/sdk";
+import { Page } from "playwright";
+import { config } from "../config/config";
+import { logger } from "../utils/logger";
+import { reactAgent } from "./reactAgent";
+import { memoryManager } from "./memoryManager";
 
 interface Subtask {
   id: number;
   description: string;
   goal: string;
   dependencies: number[];
-  estimatedComplexity: 'low' | 'medium' | 'high';
+  estimatedComplexity: "low" | "medium" | "high";
 }
 
 interface TaskResult {
@@ -27,23 +27,27 @@ interface TaskResult {
 
 export class TaskOrchestrator {
   private client: Anthropic;
-  private model: string = 'claude-3-5-haiku-20241022';
+  private model: string;
 
   constructor() {
     this.client = new Anthropic({
       apiKey: config.anthropicApiKey,
     });
+    this.model = config.claudeModel;
   }
 
   /**
    * Execute a high-level goal by breaking it into subtasks
    */
-  async executeGoal(page: Page, goal: string): Promise<{
+  async executeGoal(
+    page: Page,
+    goal: string,
+  ): Promise<{
     success: boolean;
     results: TaskResult[];
     summary: string;
   }> {
-    logger.info('🎯 Orchestrating goal:', { goal });
+    logger.info("🎯 Orchestrating goal:", { goal });
 
     const startTime = Date.now();
 
@@ -56,9 +60,12 @@ export class TaskOrchestrator {
       const results: TaskResult[] = [];
 
       for (const subtask of subtasks) {
-        logger.info(`\n📍 Executing subtask ${subtask.id}/${subtasks.length}:`, {
-          description: subtask.description,
-        });
+        logger.info(
+          `\n📍 Executing subtask ${subtask.id}/${subtasks.length}:`,
+          {
+            description: subtask.description,
+          },
+        );
 
         const subtaskStartTime = Date.now();
 
@@ -76,7 +83,7 @@ export class TaskOrchestrator {
           results.push(taskResult);
 
           if (!result.success) {
-            logger.warn('⚠️  Subtask failed:', {
+            logger.warn("⚠️  Subtask failed:", {
               id: subtask.id,
               description: subtask.description,
             });
@@ -86,24 +93,23 @@ export class TaskOrchestrator {
               goal,
               subtask,
               taskResult,
-              results
+              results,
             );
 
             if (!shouldContinue) {
-              logger.error('🛑 Stopping execution due to critical failure');
+              logger.error("🛑 Stopping execution due to critical failure");
               break;
             }
           } else {
-            logger.info('✅ Subtask completed successfully');
+            logger.info("✅ Subtask completed successfully");
           }
-
         } catch (error) {
-          logger.error('❌ Subtask execution error:', { error });
+          logger.error("❌ Subtask execution error:", { error });
 
           const taskResult: TaskResult = {
             subtask,
             success: false,
-            error: error instanceof Error ? error.message : 'Unknown error',
+            error: error instanceof Error ? error.message : "Unknown error",
             duration: Date.now() - subtaskStartTime,
           };
 
@@ -114,7 +120,7 @@ export class TaskOrchestrator {
             goal,
             subtask,
             taskResult,
-            results
+            results,
           );
 
           if (!shouldContinue) {
@@ -125,12 +131,12 @@ export class TaskOrchestrator {
 
       // 3. Summarize results
       const totalDuration = Date.now() - startTime;
-      const successCount = results.filter(r => r.success).length;
+      const successCount = results.filter((r) => r.success).length;
       const overallSuccess = successCount === subtasks.length;
 
       const summary = `Completed ${successCount}/${subtasks.length} subtasks in ${Math.round(totalDuration / 1000)}s`;
 
-      logger.info('🏁 Goal execution complete:', {
+      logger.info("🏁 Goal execution complete:", {
         success: overallSuccess,
         summary,
       });
@@ -143,8 +149,10 @@ export class TaskOrchestrator {
         duration: totalDuration,
         timestamp: Date.now(),
         learnings: results
-          .filter(r => !r.success)
-          .map(r => `Subtask ${r.subtask.id} failed: ${r.error || 'unknown'}`),
+          .filter((r) => !r.success)
+          .map(
+            (r) => `Subtask ${r.subtask.id} failed: ${r.error || "unknown"}`,
+          ),
       });
 
       return {
@@ -152,14 +160,13 @@ export class TaskOrchestrator {
         results,
         summary,
       };
-
     } catch (error) {
-      logger.error('Fatal error in task orchestration:', { error });
+      logger.error("Fatal error in task orchestration:", { error });
 
       return {
         success: false,
         results: [],
-        summary: `Task orchestration failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        summary: `Task orchestration failed: ${error instanceof Error ? error.message : "Unknown error"}`,
       };
     }
   }
@@ -168,21 +175,21 @@ export class TaskOrchestrator {
    * Decompose a high-level goal into specific subtasks
    */
   private async decomposeGoal(goal: string): Promise<Subtask[]> {
-    logger.info('🧩 Decomposing goal into subtasks...');
+    logger.info("🧩 Decomposing goal into subtasks...");
 
     // Check if we have past successful approaches
     const similarEpisodes = memoryManager.findSimilarEpisodes(goal, 3);
 
     const pastApproaches = similarEpisodes
-      .filter(e => e.success)
-      .map(e => `- ${e.approach} (successful)`)
-      .join('\n');
+      .filter((e) => e.success)
+      .map((e) => `- ${e.approach} (successful)`)
+      .join("\n");
 
     const prompt = `You are a task planning agent. Break down this high-level goal into specific, actionable subtasks.
 
 GOAL: ${goal}
 
-${pastApproaches ? `PAST SUCCESSFUL APPROACHES:\n${pastApproaches}\n` : ''}
+${pastApproaches ? `PAST SUCCESSFUL APPROACHES:\n${pastApproaches}\n` : ""}
 
 GUIDELINES:
 - Each subtask should be a single, clear action
@@ -239,22 +246,22 @@ Return ONLY the JSON array, no markdown code blocks.`;
       max_tokens: 4096,
       messages: [
         {
-          role: 'user',
+          role: "user",
           content: prompt,
         },
       ],
     });
 
     const response = message.content[0];
-    if (response.type !== 'text') {
-      throw new Error('Unexpected response type from Claude');
+    if (response.type !== "text") {
+      throw new Error("Unexpected response type from Claude");
     }
 
     // Parse JSON
     const jsonMatch = response.text.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
-      logger.error('Failed to parse subtasks', { response: response.text });
-      throw new Error('Failed to decompose goal into subtasks');
+      logger.error("Failed to parse subtasks", { response: response.text });
+      throw new Error("Failed to decompose goal into subtasks");
     }
 
     const subtasks: Subtask[] = JSON.parse(jsonMatch[0]);
@@ -274,9 +281,9 @@ Return ONLY the JSON array, no markdown code blocks.`;
     goal: string,
     failedSubtask: Subtask,
     failedResult: TaskResult,
-    allResults: TaskResult[]
+    allResults: TaskResult[],
   ): Promise<boolean> {
-    logger.info('🤔 Deciding whether to continue after failure...');
+    logger.info("🤔 Deciding whether to continue after failure...");
 
     const prompt = `A subtask has failed during goal execution. Should we continue?
 
@@ -286,10 +293,10 @@ FAILED SUBTASK:
 - ID: ${failedSubtask.id}
 - Description: ${failedSubtask.description}
 - Goal: ${failedSubtask.goal}
-- Error: ${failedResult.error || 'Unknown error'}
+- Error: ${failedResult.error || "Unknown error"}
 
-COMPLETED SUBTASKS: ${allResults.filter(r => r.success).length}
-FAILED SUBTASKS: ${allResults.filter(r => !r.success).length}
+COMPLETED SUBTASKS: ${allResults.filter((r) => r.success).length}
+FAILED SUBTASKS: ${allResults.filter((r) => !r.success).length}
 
 DECISION RULES:
 - If the failure is critical to the goal, recommend STOP
@@ -309,14 +316,14 @@ Return JSON:
         max_tokens: 512,
         messages: [
           {
-            role: 'user',
+            role: "user",
             content: prompt,
           },
         ],
       });
 
       const response = message.content[0];
-      if (response.type !== 'text') {
+      if (response.type !== "text") {
         return false;
       }
 
@@ -327,15 +334,14 @@ Return JSON:
 
       const decision = JSON.parse(jsonMatch[0]);
 
-      logger.info('Decision:', {
+      logger.info("Decision:", {
         continue: decision.continue,
         reasoning: decision.reasoning,
       });
 
       return decision.continue;
-
     } catch (error) {
-      logger.error('Failed to decide continuation', { error });
+      logger.error("Failed to decide continuation", { error });
       // Default: stop on failure
       return false;
     }
@@ -344,12 +350,16 @@ Return JSON:
   /**
    * Get execution statistics
    */
-  getStats(): { successRate: number; avgDuration: number; totalExecutions: number } {
+  getStats(): {
+    successRate: number;
+    avgDuration: number;
+    totalExecutions: number;
+  } {
     const memoryStats = memoryManager.getStats();
 
     return {
       successRate: memoryStats.episodes.successRate,
-      avgDuration: 0, // TODO: Calculate from episodes
+      avgDuration: memoryManager.getAvgDuration(),
       totalExecutions: memoryStats.episodes.total,
     };
   }

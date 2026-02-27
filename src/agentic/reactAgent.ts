@@ -2,15 +2,15 @@
  * ReActAgent - Implements the Observe-Think-Act-Reflect loop
  */
 
-import Anthropic from '@anthropic-ai/sdk';
-import { Page } from 'playwright';
-import { config } from '../config/config';
-import { logger } from '../utils/logger';
-import { observationLayer } from './observationLayer';
-import { toolRegistry, getTool } from './tools';
-import { memoryManager } from './memoryManager';
-import { errorRecoveryAgent } from './errorRecoveryAgent';
-import { humanInput } from './humanInput';
+import Anthropic from "@anthropic-ai/sdk";
+import { Page } from "playwright";
+import { config } from "../config/config";
+import { logger } from "../utils/logger";
+import { observationLayer } from "./observationLayer";
+import { toolRegistry, getTool } from "./tools";
+import { memoryManager } from "./memoryManager";
+import { errorRecoveryAgent } from "./errorRecoveryAgent";
+import { humanInput } from "./humanInput";
 import {
   AgentContext,
   Thought,
@@ -19,11 +19,11 @@ import {
   AgentMemory,
   MemoryEntry,
   Observation,
-} from './types';
+} from "./types";
 
 export class ReActAgent {
   private client: Anthropic;
-  private model: string = 'claude-3-5-haiku-20241022';
+  private model: string;
   private maxIterations: number = 50;
   private confidenceThreshold: number = 0.5; // Ask human if confidence < 50%
 
@@ -31,13 +31,17 @@ export class ReActAgent {
     this.client = new Anthropic({
       apiKey: config.anthropicApiKey,
     });
+    this.model = config.claudeModel;
   }
 
   /**
    * Execute a task using the ReAct loop
    */
-  async executeTask(page: Page, goal: string): Promise<{ success: boolean; result?: any }> {
-    logger.info('🎯 Starting task execution:', { goal });
+  async executeTask(
+    page: Page,
+    goal: string,
+  ): Promise<{ success: boolean; result?: any }> {
+    logger.info("🎯 Starting task execution:", { goal });
 
     const startTime = Date.now();
 
@@ -72,7 +76,7 @@ export class ReActAgent {
       // THINK: Reason about what to do next
       const thought = await this.reason(context);
 
-      logger.info('💭 Agent thought:', {
+      logger.info("💭 Agent thought:", {
         analysis: thought.analysis,
         goalAchieved: thought.goalAchieved,
         confidence: thought.confidence,
@@ -80,14 +84,14 @@ export class ReActAgent {
 
       // Check if goal is achieved
       if (thought.goalAchieved) {
-        logger.info('🎉 Goal achieved!', { goal, iterations: iteration });
+        logger.info("🎉 Goal achieved!", { goal, iterations: iteration });
 
         // Record successful episode
         const duration = Date.now() - startTime;
         memoryManager.recordEpisode({
           task: goal,
           success: true,
-          approach: 'ReAct loop',
+          approach: "ReAct loop",
           duration,
           timestamp: Date.now(),
           learnings: [`Achieved in ${iteration} iterations`],
@@ -98,76 +102,83 @@ export class ReActAgent {
 
       // Check if agent is stuck (no action planned)
       if (!thought.nextAction) {
-        logger.warn('⚠️  Agent has no next action planned', { thought });
-        
+        logger.warn("⚠️  Agent has no next action planned", { thought });
+
         // Ask human for guidance instead of giving up
-        console.log('\n🤔 The agent is unsure how to proceed.\n');
+        console.log("\n🤔 The agent is unsure how to proceed.\n");
         console.log(`Goal: ${goal}`);
         console.log(`Current situation: ${thought.analysis}\n`);
-        
+
         const shouldContinue = await humanInput.confirm(
-          'Would you like to provide guidance?',
-          true
+          "Would you like to provide guidance?",
+          true,
         );
-        
+
         if (!shouldContinue) {
           return {
             success: false,
-            result: 'Agent unable to proceed and user declined to help',
+            result: "Agent unable to proceed and user declined to help",
           };
         }
-        
+
         const guidance = await humanInput.askHuman(
-          'What should the agent do next? (describe the action)'
+          "What should the agent do next? (describe the action)",
         );
-        
+
         // Create a simple action based on guidance
         // For now, we'll use ask_human to get more specific instructions
         thought.nextAction = {
-          tool: 'ask_human',
+          tool: "ask_human",
           params: {
-            question: 'Please provide more specific instructions on how to proceed',
+            question:
+              "Please provide more specific instructions on how to proceed",
             context: guidance,
           },
-          reasoning: 'Getting human guidance on how to proceed',
+          reasoning: "Getting human guidance on how to proceed",
         };
-        
-        logger.info('Human provided guidance', { guidance });
+
+        logger.info("Human provided guidance", { guidance });
       }
-      
+
       // Check confidence threshold
       if (thought.confidence < this.confidenceThreshold) {
-        logger.warn(`⚠️  Low confidence (${Math.round(thought.confidence * 100)}%) on planned action`);
-        
-        console.log('\n⚠️  LOW CONFIDENCE WARNING\n');
-        console.log(`I'm only ${Math.round(thought.confidence * 100)}% confident about this action:\n`);
-        console.log(`Action: ${thought.nextAction!.tool}`);
-        console.log(`Parameters: ${JSON.stringify(thought.nextAction!.params, null, 2)}`);
-        console.log(`Reasoning: ${thought.nextAction!.reasoning}\n`);
-        
-        const proceed = await humanInput.confirm(
-          'Should I proceed with this action?',
-          false // Default to no for low confidence
+        logger.warn(
+          `⚠️  Low confidence (${Math.round(thought.confidence * 100)}%) on planned action`,
         );
-        
+
+        console.log("\n⚠️  LOW CONFIDENCE WARNING\n");
+        console.log(
+          `I'm only ${Math.round(thought.confidence * 100)}% confident about this action:\n`,
+        );
+        console.log(`Action: ${thought.nextAction!.tool}`);
+        console.log(
+          `Parameters: ${JSON.stringify(thought.nextAction!.params, null, 2)}`,
+        );
+        console.log(`Reasoning: ${thought.nextAction!.reasoning}\n`);
+
+        const proceed = await humanInput.confirm(
+          "Should I proceed with this action?",
+          false, // Default to no for low confidence
+        );
+
         if (!proceed) {
           const alternative = await humanInput.askHuman(
-            'What should I do instead? (or type "skip" to skip this action)'
+            'What should I do instead? (or type "skip" to skip this action)',
           );
-          
-          if (alternative.toLowerCase() === 'skip') {
-            logger.info('Human asked to skip this iteration');
+
+          if (alternative.toLowerCase() === "skip") {
+            logger.info("Human asked to skip this iteration");
             continue; // Skip to next iteration
           }
-          
+
           // Use human's alternative guidance
           thought.nextAction = {
-            tool: 'ask_human',
+            tool: "ask_human",
             params: {
-              question: 'Please provide specific parameters for this action',
+              question: "Please provide specific parameters for this action",
               context: alternative,
             },
-            reasoning: 'Using human-provided alternative approach',
+            reasoning: "Using human-provided alternative approach",
           };
         }
       }
@@ -197,23 +208,26 @@ export class ReActAgent {
 
       // REFLECT: Check if action was successful
       if (!actionResult.success) {
-        logger.warn('❌ Action failed', {
+        logger.warn("❌ Action failed", {
           action: thought.nextAction.tool,
           error: actionResult.error,
         });
 
         // Attempt error recovery
         const recovery = await errorRecoveryAgent.handleError(
-          new Error(actionResult.error || 'Action failed'),
+          new Error(actionResult.error || "Action failed"),
           page,
-          { action: thought.nextAction.tool, params: thought.nextAction.params }
+          {
+            action: thought.nextAction.tool,
+            params: thought.nextAction.params,
+          },
         );
 
         if (recovery.recovered) {
-          logger.info('✅ Recovered from error, continuing...');
+          logger.info("✅ Recovered from error, continuing...");
           observation = await observationLayer.observe(page);
         } else {
-          logger.warn('⚠️  Could not recover from error, agent will adapt');
+          logger.warn("⚠️  Could not recover from error, agent will adapt");
         }
       }
     }
@@ -223,16 +237,16 @@ export class ReActAgent {
     memoryManager.recordEpisode({
       task: goal,
       success: false,
-      approach: 'ReAct loop',
+      approach: "ReAct loop",
       duration,
       timestamp: Date.now(),
-      learnings: ['Maximum iterations reached without achieving goal'],
+      learnings: ["Maximum iterations reached without achieving goal"],
     });
 
-    logger.error('❌ Max iterations reached without achieving goal', { goal });
+    logger.error("❌ Max iterations reached without achieving goal", { goal });
     return {
       success: false,
-      result: 'Maximum iterations reached',
+      result: "Maximum iterations reached",
     };
   }
 
@@ -240,7 +254,7 @@ export class ReActAgent {
    * Reason about the current state and decide next action
    */
   private async reason(context: AgentContext): Promise<Thought> {
-    logger.info('🤔 Reasoning...');
+    logger.info("🤔 Reasoning...");
 
     // Build prompt with all context
     const prompt = this.buildReasoningPrompt(context);
@@ -250,22 +264,22 @@ export class ReActAgent {
       max_tokens: 2048,
       messages: [
         {
-          role: 'user',
+          role: "user",
           content: prompt,
         },
       ],
     });
 
     const response = message.content[0];
-    if (response.type !== 'text') {
-      throw new Error('Unexpected response type from Claude');
+    if (response.type !== "text") {
+      throw new Error("Unexpected response type from Claude");
     }
 
     // Parse thought
     const jsonMatch = response.text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      logger.error('Failed to parse thought', { response: response.text });
-      throw new Error('Failed to parse agent thought');
+      logger.error("Failed to parse thought", { response: response.text });
+      throw new Error("Failed to parse agent thought");
     }
 
     const thought: Thought = JSON.parse(jsonMatch[0]);
@@ -276,17 +290,19 @@ export class ReActAgent {
    * Build the reasoning prompt
    */
   private buildReasoningPrompt(context: AgentContext): string {
-    const toolDescriptions = toolRegistry.map(tool => {
-      return `- ${tool.name}: ${tool.description}`;
-    }).join('\n');
+    const toolDescriptions = toolRegistry
+      .map((tool) => {
+        return `- ${tool.name}: ${tool.description}`;
+      })
+      .join("\n");
 
     const recentHistory = context.memory.recentActions
       .slice(-5)
       .map((entry, i) => {
         return `${i + 1}. Action: ${entry.action.tool}(${JSON.stringify(entry.action.params)})
-   Result: ${entry.result.success ? '✅ Success' : '❌ Failed - ' + entry.result.error}`;
+   Result: ${entry.result.success ? "✅ Success" : "❌ Failed - " + entry.result.error}`;
       })
-      .join('\n');
+      .join("\n");
 
     return `You are an autonomous browser automation agent using the ReAct (Reasoning + Acting) framework.
 
@@ -299,7 +315,7 @@ CURRENT OBSERVATION:
 - Interactive Elements: ${context.observation.elements?.length || 0} detected
 
 RECENT ACTIONS (last 5):
-${recentHistory || 'None yet - this is the first action'}
+${recentHistory || "None yet - this is the first action"}
 
 AVAILABLE TOOLS:
 ${toolDescriptions}
@@ -342,8 +358,11 @@ Think step-by-step and be methodical.`;
   /**
    * Execute a tool action
    */
-  private async act(action: ToolAction, context: AgentContext): Promise<ToolResult> {
-    logger.info('⚡ Executing action:', {
+  private async act(
+    action: ToolAction,
+    context: AgentContext,
+  ): Promise<ToolResult> {
+    logger.info("⚡ Executing action:", {
       tool: action.tool,
       params: action.params,
     });
@@ -351,7 +370,7 @@ Think step-by-step and be methodical.`;
     const tool = getTool(action.tool);
 
     if (!tool) {
-      logger.error('Unknown tool requested', { tool: action.tool });
+      logger.error("Unknown tool requested", { tool: action.tool });
       return {
         success: false,
         error: `Unknown tool: ${action.tool}`,
@@ -362,10 +381,11 @@ Think step-by-step and be methodical.`;
       const result = await tool.execute(action.params, context);
       return result;
     } catch (error) {
-      logger.error('Tool execution error', { tool: action.tool, error });
+      logger.error("Tool execution error", { tool: action.tool, error });
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown execution error',
+        error:
+          error instanceof Error ? error.message : "Unknown execution error",
       };
     }
   }

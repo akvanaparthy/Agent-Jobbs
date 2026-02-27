@@ -1,11 +1,11 @@
-import * as fs from 'fs';
-import * as path from 'path';
-import { PDFParse } from 'pdf-parse';
-import * as mammoth from 'mammoth';
-import { ResumeChunk } from '../types';
-import { logger } from '../utils/logger';
-import { chromaDB } from './chromaDB';
-import * as crypto from 'crypto';
+import * as fs from "fs";
+import * as path from "path";
+import { PDFParse } from "pdf-parse";
+import * as mammoth from "mammoth";
+import { ResumeChunk } from "../types";
+import { logger } from "../utils/logger";
+import { chromaDB } from "./chromaDB";
+import * as crypto from "crypto";
 
 export class ResumeProcessor {
   /**
@@ -13,20 +13,20 @@ export class ResumeProcessor {
    */
   async processResumeFile(filepath: string): Promise<ResumeChunk[]> {
     try {
-      logger.info('Processing resume file', { filepath });
+      logger.info("Processing resume file", { filepath });
 
       // Read file
       const ext = path.extname(filepath).toLowerCase();
       let text: string;
 
       switch (ext) {
-        case '.pdf':
+        case ".pdf":
           text = await this.parsePDF(filepath);
           break;
-        case '.docx':
+        case ".docx":
           text = await this.parseDOCX(filepath);
           break;
-        case '.txt':
+        case ".txt":
           text = await this.parseTXT(filepath);
           break;
         default:
@@ -43,7 +43,7 @@ export class ResumeProcessor {
 
       return chunks;
     } catch (error) {
-      logger.error('Failed to process resume', { error, filepath });
+      logger.error("Failed to process resume", { error, filepath });
       throw error;
     }
   }
@@ -59,7 +59,7 @@ export class ResumeProcessor {
       await parser.destroy();
       return result.text;
     } catch (error) {
-      logger.error('Failed to parse PDF', { error, filepath });
+      logger.error("Failed to parse PDF", { error, filepath });
       throw error;
     }
   }
@@ -72,7 +72,7 @@ export class ResumeProcessor {
       const result = await mammoth.extractRawText({ path: filepath });
       return result.value;
     } catch (error) {
-      logger.error('Failed to parse DOCX', { error, filepath });
+      logger.error("Failed to parse DOCX", { error, filepath });
       throw error;
     }
   }
@@ -82,9 +82,9 @@ export class ResumeProcessor {
    */
   private async parseTXT(filepath: string): Promise<string> {
     try {
-      return fs.readFileSync(filepath, 'utf-8');
+      return fs.readFileSync(filepath, "utf-8");
     } catch (error) {
-      logger.error('Failed to parse TXT', { error, filepath });
+      logger.error("Failed to parse TXT", { error, filepath });
       throw error;
     }
   }
@@ -96,7 +96,7 @@ export class ResumeProcessor {
     const chunks: ResumeChunk[] = [];
 
     // Normalize line endings and split into lines
-    const lines = text.replace(/\r\n/g, '\n').split('\n');
+    const lines = text.replace(/\r\n/g, "\n").split("\n");
 
     // Detect sections
     const sections = this.detectSections(lines);
@@ -111,7 +111,7 @@ export class ResumeProcessor {
 
     // If no sections detected, create chunks by paragraph
     if (chunks.length === 0) {
-      logger.warn('No sections detected, chunking by paragraph');
+      logger.warn("No sections detected, chunking by paragraph");
       return this.chunkByParagraph(text);
     }
 
@@ -122,19 +122,19 @@ export class ResumeProcessor {
    * Detect sections in resume
    */
   private detectSections(lines: string[]): Array<{
-    type: ResumeChunk['section'];
+    type: ResumeChunk["section"];
     title: string;
     content: string[];
     startLine: number;
   }> {
     const sections: Array<{
-      type: ResumeChunk['section'];
+      type: ResumeChunk["section"];
       title: string;
       content: string[];
       startLine: number;
     }> = [];
 
-    let currentSection: typeof sections[0] | null = null;
+    let currentSection: (typeof sections)[0] | null = null;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
@@ -173,27 +173,39 @@ export class ResumeProcessor {
   /**
    * Identify section type from header text
    */
-  private identifySectionType(headerText: string): ResumeChunk['section'] | null {
-    const experienceKeywords = ['EXPERIENCE', 'WORK HISTORY', 'EMPLOYMENT', 'PROFESSIONAL EXPERIENCE'];
-    const skillsKeywords = ['SKILLS', 'TECHNICAL SKILLS', 'COMPETENCIES', 'EXPERTISE'];
-    const educationKeywords = ['EDUCATION', 'ACADEMIC', 'QUALIFICATIONS'];
-    const projectsKeywords = ['PROJECTS', 'PORTFOLIO', 'WORK SAMPLES'];
-    const summaryKeywords = ['SUMMARY', 'PROFILE', 'OBJECTIVE', 'ABOUT'];
+  private identifySectionType(
+    headerText: string,
+  ): ResumeChunk["section"] | null {
+    const experienceKeywords = [
+      "EXPERIENCE",
+      "WORK HISTORY",
+      "EMPLOYMENT",
+      "PROFESSIONAL EXPERIENCE",
+    ];
+    const skillsKeywords = [
+      "SKILLS",
+      "TECHNICAL SKILLS",
+      "COMPETENCIES",
+      "EXPERTISE",
+    ];
+    const educationKeywords = ["EDUCATION", "ACADEMIC", "QUALIFICATIONS"];
+    const projectsKeywords = ["PROJECTS", "PORTFOLIO", "WORK SAMPLES"];
+    const summaryKeywords = ["SUMMARY", "PROFILE", "OBJECTIVE", "ABOUT"];
 
-    if (experienceKeywords.some(kw => headerText.includes(kw))) {
-      return 'experience';
+    if (experienceKeywords.some((kw) => headerText.includes(kw))) {
+      return "experience";
     }
-    if (skillsKeywords.some(kw => headerText.includes(kw))) {
-      return 'skills';
+    if (skillsKeywords.some((kw) => headerText.includes(kw))) {
+      return "skills";
     }
-    if (educationKeywords.some(kw => headerText.includes(kw))) {
-      return 'education';
+    if (educationKeywords.some((kw) => headerText.includes(kw))) {
+      return "education";
     }
-    if (projectsKeywords.some(kw => headerText.includes(kw))) {
-      return 'projects';
+    if (projectsKeywords.some((kw) => headerText.includes(kw))) {
+      return "projects";
     }
-    if (summaryKeywords.some(kw => headerText.includes(kw))) {
-      return 'summary';
+    if (summaryKeywords.some((kw) => headerText.includes(kw))) {
+      return "summary";
     }
 
     return null;
@@ -203,11 +215,11 @@ export class ResumeProcessor {
    * Create chunk from section
    */
   private createChunkFromSection(section: {
-    type: ResumeChunk['section'];
+    type: ResumeChunk["section"];
     title: string;
     content: string[];
   }): ResumeChunk | null {
-    const text = section.content.join('\n').trim();
+    const text = section.content.join("\n").trim();
 
     if (!text || text.length < 20) {
       return null;
@@ -228,14 +240,14 @@ export class ResumeProcessor {
    * Parse metadata from section content
    */
   private parseMetadata(
-    sectionType: ResumeChunk['section'],
-    content: string
-  ): ResumeChunk['metadata'] {
-    const metadata: ResumeChunk['metadata'] = {};
+    sectionType: ResumeChunk["section"],
+    content: string,
+  ): ResumeChunk["metadata"] {
+    const metadata: ResumeChunk["metadata"] = {};
 
-    if (sectionType === 'experience') {
+    if (sectionType === "experience") {
       // Try to extract company, role, dates
-      const lines = content.split('\n');
+      const lines = content.split("\n");
 
       // Common patterns: "Software Engineer at Google" or "Google - Software Engineer"
       const firstLine = lines[0];
@@ -247,7 +259,8 @@ export class ResumeProcessor {
       }
 
       // Extract dates (e.g., "Jan 2020 - Dec 2022", "2020-2022")
-      const datePattern = /(\d{4}|\w+\s+\d{4})\s*-\s*(\d{4}|\w+\s+\d{4}|Present|Current)/i;
+      const datePattern =
+        /(\d{4}|\w+\s+\d{4})\s*-\s*(\d{4}|\w+\s+\d{4}|Present|Current)/i;
       const dateMatch = content.match(datePattern);
 
       if (dateMatch) {
@@ -256,9 +269,9 @@ export class ResumeProcessor {
 
       // Extract technologies (common tech stack keywords)
       metadata.technologies = this.extractTechnologies(content);
-    } else if (sectionType === 'education') {
+    } else if (sectionType === "education") {
       // Extract degree and institution
-      const lines = content.split('\n');
+      const lines = content.split("\n");
       metadata.degree = lines[0];
 
       // Look for institution name
@@ -276,19 +289,52 @@ export class ResumeProcessor {
    */
   private extractTechnologies(text: string): string[] {
     const commonTech = [
-      'JavaScript', 'TypeScript', 'Python', 'Java', 'C++', 'C#', 'Go', 'Rust', 'Ruby',
-      'React', 'Angular', 'Vue', 'Node.js', 'Express', 'Django', 'Flask', 'Spring',
-      'SQL', 'PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Elasticsearch',
-      'AWS', 'Azure', 'GCP', 'Docker', 'Kubernetes', 'Jenkins', 'Git', 'GitHub',
-      'REST', 'GraphQL', 'gRPC', 'Microservices', 'CI/CD', 'Agile', 'Scrum',
+      "JavaScript",
+      "TypeScript",
+      "Python",
+      "Java",
+      "C++",
+      "C#",
+      "Go",
+      "Rust",
+      "Ruby",
+      "React",
+      "Angular",
+      "Vue",
+      "Node.js",
+      "Express",
+      "Django",
+      "Flask",
+      "Spring",
+      "SQL",
+      "PostgreSQL",
+      "MySQL",
+      "MongoDB",
+      "Redis",
+      "Elasticsearch",
+      "AWS",
+      "Azure",
+      "GCP",
+      "Docker",
+      "Kubernetes",
+      "Jenkins",
+      "Git",
+      "GitHub",
+      "REST",
+      "GraphQL",
+      "gRPC",
+      "Microservices",
+      "CI/CD",
+      "Agile",
+      "Scrum",
     ];
 
     const found: string[] = [];
 
     for (const tech of commonTech) {
       // Escape special regex characters
-      const escapedTech = tech.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(`\\b${escapedTech}\\b`, 'i');
+      const escapedTech = tech.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`\\b${escapedTech}\\b`, "i");
       if (regex.test(text)) {
         found.push(tech);
       }
@@ -301,12 +347,12 @@ export class ResumeProcessor {
    * Chunk by paragraph (fallback method)
    */
   private chunkByParagraph(text: string): ResumeChunk[] {
-    const paragraphs = text.split(/\n\n+/).filter(p => p.trim().length > 50);
+    const paragraphs = text.split(/\n\n+/).filter((p) => p.trim().length > 50);
 
-    return paragraphs.map(para => ({
+    return paragraphs.map((para) => ({
       id: this.generateChunkId(para),
       text: para.trim(),
-      section: 'summary',
+      section: "summary",
       metadata: {},
     }));
   }
@@ -315,7 +361,7 @@ export class ResumeProcessor {
    * Generate unique ID for chunk
    */
   private generateChunkId(text: string): string {
-    return crypto.createHash('md5').update(text).digest('hex').substring(0, 16);
+    return crypto.createHash("md5").update(text).digest("hex").substring(0, 16);
   }
 }
 
